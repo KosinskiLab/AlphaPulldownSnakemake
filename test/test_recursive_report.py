@@ -163,3 +163,58 @@ def test_report_memory_uses_staged_lengths_without_length_filter(tmp_path, sourc
             if job.startswith(("rule recursive_report:", "localrule recursive_report:"))]
     expected = common.recursive_report_mem_mb([tokens], workers=2, attempt=1)
     assert int(re.search(r"\bmem_mb=(\d+)", job).group(1)) == expected
+
+
+@pytest.mark.parametrize(
+    "slurm_partition_cpu,expected",
+    [
+        (["htc-el10", "bigmem-el10"], "slurm_partition=htc-el10,bigmem-el10"),
+        (None, None),
+    ],
+)
+def test_analysis_rules_use_slurm_partition_cpu(tmp_path, slurm_partition_cpu, expected):
+    snakemake = shutil.which("snakemake")
+    if snakemake is None:
+        pytest.skip("Snakemake executable is not available")
+    config = yaml.safe_load((_FIXTURES / "af3.yaml").read_text(encoding="utf-8"))
+    config.update(
+        output_directory=str(tmp_path / "output"),
+        structure_inference_unified_memory=False,
+        enable_structure_analysis=True,
+        generate_recursive_report=True,
+        analyze_structure_arguments=ANALYSIS,
+        recursive_report_threads=2,
+    )
+    if slurm_partition_cpu is not None:
+        config["slurm_partition_cpu"] = slurm_partition_cpu
+    else:
+        config.pop("slurm_partition_cpu", None)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    completed = subprocess.run(
+        [
+            snakemake,
+            "--snakefile", str(_REPOSITORY / "workflow" / "Snakefile"),
+            "--configfile", str(config_path),
+            "--cores", "2",
+            "--rerun-triggers", "mtime",
+            "--dry-run",
+        ],
+        cwd=_REPOSITORY,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "APPTAINER_BINDPATH": "", "SINGULARITY_BINDPATH": ""},
+    )
+    assert completed.returncode == 0, completed.stdout[-2000:] + completed.stderr[-2000:]
+    rules = {
+        m.group(1): block
+        for block in re.split(r"^(?=(?:local)?rule \w+:$)", completed.stdout, flags=re.MULTILINE)
+        if (m := re.match(r"^(?:local)?rule (\w+):$", block.splitlines()[0] if block else ""))
+    }
+    for name in ("analyze_structure", "recursive_report"):
+        assert name in rules, rules.keys()
+        if expected is not None:
+            assert expected in rules[name], rules[name]
+        else:
+            assert "slurm_partition=" not in rules[name], rules[name]

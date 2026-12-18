@@ -441,9 +441,10 @@ partition can run it soonest, so jobs aren't stuck behind one busy queue (e.g. t
 site's larger `gpu-training` cards when the default GPU partition is full). SLURM runs the job on the
 first listed partition that fits its GPUs, `--mem` and walltime and skips the ones that don't (e.g. a
 partition whose `MaxTime` is below `structure_inference_max_runtime`, or with no matching GPU) — so
-make sure **at least one** listed partition can accommodate the job. Only `structure_inference` uses
-this; the other (CPU) rules run on the cluster's default partition. A single name (the default) is
-unchanged.
+make sure **at least one** listed partition can accommodate the job. Only `structure_inference` (and
+GPU MMseqs2 searches) uses `slurm_partition`; CPU rules (feature generation and analysis) use
+`slurm_partition_cpu` when set and otherwise fall back to the cluster's default partition. A single
+name (the default) is unchanged.
 
 The remaining optional fields help with two common cluster issues: keeping inference off GPUs it
 can't use, and large complexes running out of GPU memory. Defaults are sensible; expand below only if

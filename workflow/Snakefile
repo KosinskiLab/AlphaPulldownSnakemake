@@ -1178,6 +1178,7 @@ if ENABLE_STRUCTURE_ANALYSIS:
             join(config["output_directory"], "predictions", "{fold}", "interfaces.csv"),
         resources:
             qos=DEFAULT_SLURM_QOS,
+            **CPU_PARTITION_RESOURCE,
             **linear_resources(mem=8000, runtime=1440),
         params:
             tmpdir_guard=lambda wildcards: container_tmpdir_guard(CONTAINER_TMPDIR),
@@ -1249,6 +1250,7 @@ if ENABLE_STRUCTURE_ANALYSIS and GENERATE_RECURSIVE_REPORT:
         threads: RECURSIVE_REPORT_THREADS
         resources:
             qos=DEFAULT_SLURM_QOS,
+            **CPU_PARTITION_RESOURCE,
             **linear_resources(
                 mem_fn=lambda wildcards, attempt: recursive_report_mem_mb(
                     [_fold_tokens(fold) for fold in kept_folds],
